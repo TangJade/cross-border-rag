@@ -107,7 +107,151 @@ for doc,metadata,distance,doc_id in zip(
     )
 
 
-# 7. 展示结果
+# 7. 关键词辅助排序
+
+# 7. 根据用户问题动态匹配关键词并辅助排序
+import re
+
+
+def get_keywords(query):
+    """
+    根据用户提出的问题，动态选择对应的关键词
+    """
+    query = query.lower()
+
+    # 鞋底质量问题
+    if any(word in query for word in ["鞋底", "鞋底质量", "鞋底磨损"]):
+        return [
+            "sole",
+            "soles",
+            "outsole",
+            "outsoles",
+            "tread",
+            "treads",
+            "rubber sole",
+            "bottom of the shoe",
+            "separated",
+            "detached",
+            "come apart",
+            "came apart",
+            "coming apart",
+            "peeling",
+            "worn out",
+            "wore out",
+            "slippery",
+            "slipping",
+            "poor grip",
+            "no grip",
+            "rock hard"
+        ]
+
+    # 舒适度问题
+    elif any(word in query for word in ["舒适度", "舒服", "舒适"]):
+        return [
+            "comfortable",
+            "uncomfortable",
+            "comfort",
+            "hard",
+            "stiff",
+            "pain",
+            "hurt",
+            "cushion",
+            "cushioning",
+            "support",
+            "feet hurt"
+        ]
+
+    # 尺码问题
+    elif any(word in query for word in ["尺码", "尺寸", "大小", "合脚"]):
+        return [
+            "size",
+            "sizing",
+            "too large",
+            "too big",
+            "too small",
+            "runs small",
+            "runs large",
+            "fit",
+            "fitting",
+            "tight",
+            "loose"
+        ]
+
+    # 鞋面质量问题
+    elif any(word in query for word in ["鞋面", "鞋面质量"]):
+        return [
+            "upper",
+            "fabric",
+            "canvas",
+            "leather",
+            "stitching",
+            "seam",
+            "torn",
+            "ripped",
+            "cracked",
+            "peeling"
+        ]
+
+    # 耐用性问题
+    elif any(word in query for word in ["耐用", "耐久", "寿命"]):
+        return [
+            "durable",
+            "durability",
+            "last long",
+            "worn out",
+            "wear out",
+            "fell apart",
+            "broke",
+            "broken",
+            "damaged",
+            "fall apart"
+        ]
+
+    # 未识别的问题，不进行关键词排序
+    return []
+
+
+# 根据当前用户问题生成关键词
+keywords = get_keywords(query)
+
+print("\n本次问题匹配到的关键词：")
+if keywords:
+    print(", ".join(keywords))
+else:
+    print("未识别到对应关键词，将按照语义距离排序。")
+
+
+def keyword_score(item):
+    doc = item[0].lower()
+
+    # 排除 Sole product 这种产品名称表达
+    doc_for_score = re.sub(
+        r"\bsole product\b",
+        "",
+        doc
+    )
+
+    score = 0
+
+    for word in keywords:
+        pattern = r"\b" + re.escape(word) + r"\b"
+
+        if re.search(pattern, doc_for_score):
+            score += 1
+
+    return score
+
+
+# 关键词匹配数量优先，相同时按照语义距离排序
+filtered_results.sort(
+    key=lambda item: (keyword_score(item), -item[2]),
+    reverse=True
+)
+
+print("\n关键词辅助排序完成!")
+
+
+# 8. 展示结果
 
 mode_names = {
     "all": "全部评论",
