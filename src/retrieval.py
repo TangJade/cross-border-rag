@@ -60,7 +60,9 @@ def get_rating_filter(mode):
     elif mode=="positive":
         #4~5星好评
         return{
-            "$gte":3
+            "labels":{
+                "$gte":3
+            }
         }
 
     else:
