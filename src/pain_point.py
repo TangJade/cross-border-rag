@@ -1,69 +1,139 @@
 #Amazon评论痛点提取模块
 from  pathlib import Path
+import re 
 import pandas as pd 
 
 #1.项目路径配置
 BASE_DIR=Path(__file__).resolve().parent.parent
 DATA_PATH=BASE_DIR/"data"/"processed"/"sentiment_results.csv"
 OUTPUT_PATH=BASE_DIR/"data"/"processed"/"pain_point_results.csv"
+SUMMARY_PATH=BASE_DIR/"data"/"processed"/"pain_point_summary.csv"
 
 #2.定义痛点关键词
+#根据实际评论补充表达，并减少容易误判得宽泛关键词
+
 PAIN_KEYWORDS = {
     "舒适度": [
         "uncomfortable",
+        "confortable",
         "not comfortable",
+        "not a comfortable",
+        "forefoot discomfort",        
+        "not very comfortable",
+        "not so comfortable",
         "hurt",
         "hurts",
         "pain",
         "painful",
         "blister",
-        "sore feet"
+        "sore feet",
+        "arch support",
+        "no arch support",
+        "no arch",
+        "too heavy",
+        "heavy to walk",
+        "feet hurt"
     ],
 
     "尺码问题": [
+        "sized wrong",
+        "to small",
         "too small",
         "too large",
         "too big",
+        "too short",
+        "too narrow",
+        "too wide",
         "runs small",
         "runs large",
-        "tight",
-        "loose",
-        "size issue",
+        "not true to size",
+        "sized horribly",
         "wrong size",
+        "size issue",
+        "different size",
+        "different sizes",
+        "fit really large",
+        "did not fit",
+        "didn't fit",
+        "does not fit",
         "doesn't fit",
-        "does not fit"
+        "not fit",
+        "tight",
+        "loose fit",
+        "too loose",
+        "too tight",
+        "narrow",
+        "wide",
+        "hard to put on"
     ],
 
     "鞋底问题": [
         "sole",
-        "rubber",
-        "slippery",
-        "slipping",
-        "bottom of the shoe",
-        "bottom of shoes",
-        "no traction"
+        "outsole",
+        "bottoms are slick",
+        "slippery sole",
+        "slippery soles",
+        "slippery bottom",
+        "no traction",
+        "poor traction",
+        "lack of traction",
+        "no grip",
+        "poor grip",
+        "tread",
+        "sole came off",
+        "sole fell apart",
+        "sole separated",
+        "sole peeling",
+        "sole cracked"
     ],
 
     "质量问题": [
+        "cheap quality",
         "poor quality",
         "low quality",
+        "bad quality",
         "cheaply made",
         "defective",
         "broken",
+        "broke",
         "flawed",
-        "falling apart"
+        "falling apart",
+        "flimsy",
+        "poorly made",
+        "fell apart",
+        "fall apart",
+        "came apart",
+        "coming off",
+        "zipper got stuck",
+        "strap broke",
+        "buckle broke"
     ],
 
     "耐用性": [
         "wear out",
         "worn out",
+        "wore out",
         "fell apart",
         "fall apart",
         "tear",
         "torn",
+        "worn away",
+        "hole in the toe",
         "separating",
         "came apart",
-        "after a few months"
+        "after a few months",
+        "broke easily",
+        "broke in a week",
+        "lasted for",
+        "lasted only",
+        "didn't last",
+        "did not last",
+        "does not last",
+        "lasted a day",
+        "only lasted",
+        "after one use",
+        "after first use",
+        "after a few wears"
     ],
 
     "外观问题": [
@@ -73,20 +143,30 @@ PAIN_KEYWORDS = {
         "color is wrong",
         "wrong color",
         "not as pictured",
-        "different from picture"
+        "different from picture",
+        "not like the picture",
+        "doesn't look like",
+        "does not look like"
     ],
 
     "气味问题": [
         "smell",
+        "smelled",
+        "smelly",
         "odor",
         "odour",
         "stink",
-        "smelly",
-        "chemical smell"
+        "stinks",
+        "stinky",
+        "chemical smell",
+        "bad smell",
+        "horrible odor",
+        "strong odor"
     ]
 }
 
 #3.加载情感分析结果
+
 def load_reviews():
     print("正在读取情感分析结果...")
     
@@ -121,8 +201,10 @@ def load_reviews():
     return df
 
 #4.筛选负面评论
+
 def filter_negative_reviews(df):
     print("\n正在筛选负面评论...")
+
     negative_df=df[
         df["sentiment"]=="负面"
     ].copy()
@@ -131,15 +213,30 @@ def filter_negative_reviews(df):
 
     return negative_df
 
-#5.根据关键词识别评论痛点
+#5.关键词匹配
+#使用英文单词边界，避免sole错误匹配insole
+def keyword_match(text,keyword):
+    pattern=(
+        r"(?<![a-z])"
+        + re.escape(keyword)
+        + r"(?![a-z])"
+    )
+
+    return re.search(
+        pattern,
+        text,
+        flags=re.IGNORECASE
+    ) is not None 
+
+#6.根据关键词识别评论痛点
 def extract_pain_points(text):
-    text=text.lower()
+    text=str(text).lower()
 
     matched_categories=[]
 
     for category,keywords in PAIN_KEYWORDS.items():
         for keyword in keywords:
-            if keyword in text:
+            if keyword_match(text,keyword):
                 matched_categories.append(category)
 
                 #一个类别只记录一次
@@ -147,7 +244,7 @@ def extract_pain_points(text):
 
     return matched_categories
 
-#6. 批量提取痛点
+#7. 批量提取痛点
 def process_reviews(df):
     print("\n开始提取评论痛点...")
 
@@ -170,7 +267,7 @@ def process_reviews(df):
 
     return df
 
-#7.统计痛点分布
+#8.统计痛点分布
 def analyze_pain_distribution(df):
     print("\n==========评论痛点统计==========")
 
@@ -226,16 +323,37 @@ def analyze_pain_distribution(df):
         print(f"评论累计次数：{int(weighted_num)}")
         print(f"累计次数占比：{weighted_ratio:.2f}%")
 
+    #统计未识别评论
+
     unrecognized=df[
         df["pain_points"]=="未识别"
     ]
 
-    print("\n未识别痛点的评论数:",len(unrecognized))
+    unrecognized_num=len(unrecognized)
+
+    unrecognized_ratio=(
+        unrecognized_num/total_records*100
+        if total_records > 0 else 0
+    )
+
+    print("\n未识别痛点的评论数:",unrecognized_num)
+    print(f"未识别评论占比:{unrecognized_ratio:.2f}%")
+
+    identified_num=total_records - unrecognized_num
+
+    identified_ratio=(
+        identified_num/total_records*100
+        if total_records > 0 else 0
+    )
+
+    print("已识别痛点的评论数:",identified_num)
+    print(f"痛点识别覆盖率:{identified_ratio:.2f}%")
+
     print("\n==================================")
 
     return pd.DataFrame(results)
 
-#8.保存结果
+#9.保存结果
 def save_results(df,summary):
     df.to_csv(
         OUTPUT_PATH,
@@ -243,21 +361,17 @@ def save_results(df,summary):
         encoding="utf-8-sig"
     )
 
-    summary_path=(
-        BASE_DIR/"data"/"processed"/"pain_point_summary.csv"
-    )
-
     summary.to_csv(
-        summary_path,
+        SUMMARY_PATH,
         index=False,
         encoding="utf-8-sig"
     )
 
     print("\n痛点提取结果保存成功!")
     print("评论明细:",OUTPUT_PATH)
-    print("痛点统计:",summary_path)
+    print("痛点统计:",SUMMARY_PATH)
 
-#9.主程序
+#10.主程序
 def main():
     df=load_reviews()
     negative_df=filter_negative_reviews(df)
