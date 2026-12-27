@@ -1,4 +1,4 @@
-#Amazon评论混合检索实验模块
+#实验二评估脚本：Amazon评论混合检索实验模块
 #语义检索+关键词检索+综合排序
 
 from pathlib import Path 
